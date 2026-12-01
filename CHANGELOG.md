@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `draft-02` schema for MSF draft-02 catalogs, with CMSF as in the moq-wg/cmsf
+  editor's copy; `draft-01` is still supported
+- LOCMAF 0.4: a locmaf track may signal its version as `packagingMetadata`
+  `"version=x.y"` in a draft-01 catalog, and must do so in a draft-02 catalog
+- Web UI: shows every schema and a CMSF example with cmaf and locmaf tracks
+
+### Changed
+
+- A delta update without a version is validated against `draft-02`; use
+  `-schema draft-01` for a draft-01 one
+- Pattern violations (namespace, track name, `packagingMetadata`,
+  `locmafVersion`) are reported in words instead of as a regular expression
+
+### Fixed
+
+- An invalid `initDataList` or `contentProtections` entry no longer adds
+  spurious errors at the list itself
+
 ## [0.3.0] - 2026-07-07
 
 ### Changed

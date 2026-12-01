@@ -7,8 +7,11 @@
 // A single schema therefore covers both formats; whether a catalog is "MSF"
 // or "CMSF" follows from the packaging values and DRM fields it actually uses.
 //
-// The schema also accepts the "locmaf" packaging value and the locmafVersion
-// track field from [LOCMAF].
+// The schema also accepts the "locmaf" packaging value from [LOCMAF], and both
+// ways a locmaf track signals its LOCMAF packaging version: the locmafVersion
+// track field (up to LOCMAF 0.3) and the version key of packagingMetadata
+// (from LOCMAF 0.4, which takes that field from MSF draft-02). That one of the
+// two is present is checked in Go.
 //
 // References:
 //   [MSF]    draft-ietf-moq-msf-01    - MOQT Streaming Format
@@ -58,18 +61,23 @@ import "list"
 	publishTracks?: [...(#Track & #refCheck)]
 
 	// Section 5.1.7 - initialization data list. Per the spec it SHOULD appear
-	// after tracks; ordering is checked in Go. Defaults to an empty list so the
-	// reference checks below always have a concrete set to test against.
-	initDataList: [...#InitData] | *[]
+	// after tracks; ordering is not checked (a parsed JSON object does not
+	// keep key order).
+	initDataList?: [...#InitData]
 
 	// CMSF Section 4.1.1 - root-level DRM descriptions.
-	contentProtections: [...#ContentProtection] | *[]
+	contentProtections?: [...#ContentProtection]
 
 	... // allow custom root-level fields
 
 	// The ids/refIDs declared in this catalog, used for reference resolution.
-	let _initIDs = [for d in initDataList {d.id}]
-	let _cpIDs = [for c in contentProtections {c.refID}]
+	// The lists default to empty here, not on the fields themselves: a default
+	// on the field would make an invalid entry fail both disjuncts and report
+	// spurious errors for the default one.
+	let _initList = *initDataList | []
+	let _cpList = *contentProtections | []
+	let _initIDs = [for d in _initList {d.id}]
+	let _cpIDs = [for c in _cpList {c.refID}]
 
 	// Reference domains. A sentinel that cannot appear in real data keeps each
 	// domain non-empty when nothing is declared, so an unresolved reference
@@ -160,11 +168,14 @@ import "list"
 	// required for declared tracks.
 	packaging?: #Packaging
 
-	// LOCMAF packaging version, a track-level field defined by [LOCMAF]
-	// (draft-einarsson-moq-locmaf). Required for "locmaf" packaging and
-	// constrained to the "x.y" form (e.g. "0.3"); see the conditional rule
-	// below.
-	locmafVersion?: string
+	// LOCMAF packaging version up to LOCMAF 0.3, a track-level field defined
+	// by [LOCMAF] (draft-einarsson-moq-locmaf-01), in "x.y" form (e.g. "0.3").
+	locmafVersion?: string & =~"^[0-9]+\\.[0-9]+$"
+
+	// LOCMAF 0.4 (draft-einarsson-moq-locmaf-02) signals the version as the
+	// version key of packagingMetadata (e.g. "version=0.4"), a field from MSF
+	// draft-02. The key is checked in Go.
+	packagingMetadata?: string
 
 	// Section 5.2.6 - track role. Optional; known roles are documented below
 	// but custom roles are permitted, so the type stays an open string.
@@ -287,12 +298,6 @@ import "list"
 	if _pkg == "loc" || _pkg == "cmaf" || _pkg == "locmaf" {
 		isLive!: bool
 		codec!:  string
-	}
-
-	// LOCMAF tracks MUST carry locmafVersion, in "x.y" form (e.g. "0.3").
-	// ([LOCMAF] draft-einarsson-moq-locmaf.)
-	if _pkg == "locmaf" {
-		locmafVersion!: string & =~"^[0-9]+\\.[0-9]+$"
 	}
 
 	// Audio tracks MUST carry codec, samplerate, channelConfig and bitrate.

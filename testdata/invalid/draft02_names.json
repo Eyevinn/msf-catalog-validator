@@ -1,0 +1,13 @@
+{
+  "version": "draft-02",
+  "tracks": [
+    { "name": "", "packaging": "loc", "isLive": true, "role": "data" },
+    { "name": "a", "namespace": "example.com//live", "packaging": "loc", "isLive": true, "role": "data" },
+    { "name": "b", "namespace": "/example.com/live", "packaging": "loc", "isLive": true, "role": "data" },
+    { "name": "c", "namespace": "example.com/live", "packaging": "loc", "isLive": true, "role": "data" },
+    { "name": "d", "parentName": "c", "packaging": "loc", "isLive": true, "role": "data" }
+  ],
+  "publishTracks": [
+    { "name": "c", "namespace": "example.com/live", "packaging": "loc", "isLive": true, "role": "data" }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "version": "draft-02",
+  "initDataList": [{ "id": "init-1", "type": "inline", "data": "AAAA" }],
+  "deltaUpdate": [
+    { "op": "update", "tracks": [{ "bitrate": 4000000 }] }
+  ]
+}

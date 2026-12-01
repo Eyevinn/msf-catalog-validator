@@ -7,6 +7,8 @@ import (
 	"testing"
 )
 
+const draft02 = "draft-02"
+
 func newEngine(t *testing.T) *Engine {
 	t.Helper()
 	e, err := New()
@@ -68,7 +70,16 @@ func TestInvalidFixtures(t *testing.T) {
 		"trackduration_when_live.json":  {"MSF 5.2.35"},
 		"duplicate_name.json":           {"MSF 5.2.3"},
 		"delta_with_version.json":       {"MSF 5.3"},
-		"locmaf_bad_version.json":       {"LOCMAF"},
+		"locmaf_bad_version.json":       {"LOCMAF 5"},
+		// draft-02
+		"draft02_delta_root_fields.json":  {"MSF 5.3", "MSF 5.1.2", "MSF 5.2.34"},
+		"draft02_required_fields.json":    {"MSF 5.2.21", "MSF 5.2.33", "MSF 5.2.8", "MSF 5.2.15", "MSF 5.2.14", "MSF 5.2.39"},
+		"draft02_names.json":              {"MSF 5.2.2", "MSF 5.2.3", "MSF 5.2.34"},
+		"draft02_depends.json":            {"MSF 5.2.15"},
+		"draft02_group_consistency.json":  {"MSF 5.2.9", "MSF 5.2.45"},
+		"draft02_packaging_metadata.json": {"MSF 5.2.5", "LOCMAF 5"},
+		"draft02_publish_tracks.json":     {"MSF 9.4", "MSF 10.4"},
+		"draft02_template_initdata.json":  {"MSF 5.2.16", "MSF 5.1.7"},
 	}
 	e := newEngine(t)
 	for name, wantRules := range cases {
@@ -104,17 +115,34 @@ func TestEnumMessagesListAllowedValues(t *testing.T) {
 	e := newEngine(t)
 	const lead = "allowed values:"
 	cases := []struct {
-		file, path string
+		name, file string
+		doc        string // inline catalog, used when file is empty
+		path       string
 		want       []string // substrings that must all appear in the message
 	}{
-		{"../../examples/invalid.json", "tracks[1].packaging",
-			[]string{lead, `"loc"`, `"cmaf"`, `"locmaf"`}},
-		{"../../testdata/invalid/delta_with_version.json", "deltaUpdate[0].op",
-			[]string{lead, `"add"`, `"remove"`, `"clone"`}},
+		{name: "packaging", file: "../../examples/invalid.json", path: "tracks[1].packaging",
+			want: []string{lead, `"loc"`, `"cmaf"`, `"locmaf"`, `"catalog"`}},
+		{name: "op draft-01", file: "../../testdata/invalid/delta_with_version.json", path: "deltaUpdate[0].op",
+			want: []string{lead, `"add"`, `"remove"`, `"clone"`}},
+		{name: "op draft-02", path: "deltaUpdate[0].op",
+			doc:  `{"generatedAt":1,"deltaUpdate":[{"op":"rename","tracks":[{"name":"x"}]}]}`,
+			want: []string{lead, `"add"`, `"remove"`, `"clone"`, `"update"`}},
+		{name: "cipherSuite", path: "tracks[0].cipherSuite",
+			doc: `{"version":"draft-02","tracks":[{"name":"x","packaging":"loc","isLive":true,` +
+				`"encryptionScheme":"moq-secure-objects","cipherSuite":"rot13"}]}`,
+			want: []string{lead, `"aes-128-gcm-sha256"`}},
+		{name: "initData type", path: "initDataList[0].type",
+			doc:  `{"version":"draft-02","tracks":[],"initDataList":[{"id":"i","type":"url","data":"x"}]}`,
+			want: []string{lead, `"inline"`, `"track-property"`, `"object-property"`}},
 	}
 	for _, tc := range cases {
-		t.Run(tc.path, func(t *testing.T) {
-			r := validateFile(t, e, tc.file)
+		t.Run(tc.name, func(t *testing.T) {
+			var r *Report
+			if tc.file != "" {
+				r = validateFile(t, e, tc.file)
+			} else {
+				r, _ = e.Validate([]byte(tc.doc), "")
+			}
 			f, ok := findingFor(r, tc.path)
 			if !ok {
 				t.Fatalf("no error finding at %s; got:\n%s", tc.path, r.Text())
@@ -129,12 +157,60 @@ func TestEnumMessagesListAllowedValues(t *testing.T) {
 }
 
 func TestLOCMAFCatalog(t *testing.T) {
-	// A real catalog mixing cmaf and locmaf tracks (with locmafVersion) must
-	// validate clean.
+	// Real catalogs mixing cmaf and locmaf tracks must validate clean: LOCMAF
+	// 0.3 (locmafVersion) in a draft-01 catalog, and LOCMAF 0.4
+	// (packagingMetadata "version=0.4") in a draft-01 or draft-02 catalog.
 	e := newEngine(t)
-	r := validateFile(t, e, "../../testdata/locmaf/catalog")
-	if !r.Valid {
-		t.Errorf("expected LOCMAF catalog to be compliant; got:\n%s", r.Text())
+	for _, f := range []string{"catalog", "catalog_0.4_draft-01.json", "catalog_0.4_draft-02.json"} {
+		t.Run(f, func(t *testing.T) {
+			r := validateFile(t, e, filepath.Join("../../testdata/locmaf", f))
+			if !r.Valid || len(r.Findings) > 0 {
+				t.Errorf("expected LOCMAF catalog to be compliant without findings; got:\n%s", r.Text())
+			}
+		})
+	}
+
+	t.Run("locmafVersion in a draft-02 catalog", func(t *testing.T) {
+		// draft-02 replaces locmafVersion with packagingMetadata: the old field
+		// is flagged, and the missing packagingMetadata is an error.
+		data, err := os.ReadFile("../../testdata/locmaf/catalog")
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, _ := e.Validate(data, draft02)
+		if r.Valid {
+			t.Fatalf("expected a LOCMAF 0.3 catalog to fail against draft-02")
+		}
+		var sawReplaced bool
+		for _, f := range r.Findings {
+			if f.Severity == SeverityWarning && strings.Contains(f.Message, "locmafVersion was replaced") {
+				sawReplaced = true
+			}
+		}
+		if !sawReplaced {
+			t.Errorf("expected a warning that locmafVersion was replaced; got:\n%s", r.Text())
+		}
+	})
+}
+
+func TestMSF02Examples(t *testing.T) {
+	// Every catalog example of draft-ietf-moq-msf-02 Section 5.6 must validate
+	// without errors.
+	e := newEngine(t)
+	files, _ := filepath.Glob("../../testdata/msf-02-examples/*.json")
+	if len(files) != 18 {
+		t.Fatalf("found %d examples, want 18", len(files))
+	}
+	for _, f := range files {
+		t.Run(filepath.Base(f), func(t *testing.T) {
+			r := validateFile(t, e, f)
+			if r.SchemaVersion != draft02 {
+				t.Errorf("validated against %q, want %s", r.SchemaVersion, draft02)
+			}
+			if !r.Valid {
+				t.Errorf("expected compliant; got:\n%s", r.Text())
+			}
+		})
 	}
 }
 
@@ -180,13 +256,35 @@ func TestVersionDispatch(t *testing.T) {
 		}
 	})
 
-	t.Run("draft-01 is accepted", func(t *testing.T) {
-		r, _ := e.Validate([]byte(`{"version":"draft-01","tracks":[]}`), "")
-		if r.SchemaVersion != defaultSchemaVersion {
-			t.Errorf("schemaVersion = %q, want %s", r.SchemaVersion, defaultSchemaVersion)
+	for _, version := range []string{"draft-01", "draft-02"} {
+		t.Run(version+" is accepted", func(t *testing.T) {
+			r, _ := e.Validate([]byte(`{"version":"`+version+`","tracks":[]}`), "")
+			if r.SchemaVersion != version {
+				t.Errorf("schemaVersion = %q, want %s", r.SchemaVersion, version)
+			}
+			if !r.Valid {
+				t.Errorf("expected %s empty catalog to be valid; got:\n%s", version, r.Text())
+			}
+		})
+	}
+
+	t.Run("delta update uses the latest schema", func(t *testing.T) {
+		r, _ := e.Validate([]byte(`{"generatedAt":1,"deltaUpdate":[{"op":"remove","tracks":[{"name":"x"}]}]}`), "")
+		if r.SchemaVersion != draft02 {
+			t.Errorf("schemaVersion = %q, want %s", r.SchemaVersion, draft02)
 		}
 		if !r.Valid {
-			t.Errorf("expected draft-01 empty catalog to be valid; got:\n%s", r.Text())
+			t.Errorf("expected delta update to be valid; got:\n%s", r.Text())
+		}
+	})
+
+	t.Run("forced draft-01 delta needs no generatedAt", func(t *testing.T) {
+		doc := []byte(`{"deltaUpdate":[{"op":"remove","tracks":[{"name":"x"}]}]}`)
+		if r, _ := e.Validate(doc, "draft-01"); !r.Valid {
+			t.Errorf("expected draft-01 delta without generatedAt to be valid; got:\n%s", r.Text())
+		}
+		if r, _ := e.Validate(doc, ""); r.Valid {
+			t.Errorf("expected draft-02 delta without generatedAt to be invalid")
 		}
 	})
 

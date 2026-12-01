@@ -1,0 +1,11 @@
+{
+  "version": "draft-02",
+  "tracks": [
+    { "name": "loc-bad-mapping", "packaging": "loc", "isLive": true, "role": "data", "packagingMetadata": "streamMapping=subgroup" },
+    { "name": "loc-bad-syntax", "packaging": "loc", "isLive": true, "role": "data", "packagingMetadata": "streamMapping = group" },
+    { "name": "locmaf-no-version", "packaging": "locmaf", "isLive": true, "role": "subtitle", "codec": "wvtt", "initRef": "init", "packagingMetadata": "foo=bar" },
+    { "name": "locmaf-bad-version", "packaging": "locmaf", "isLive": true, "role": "subtitle", "codec": "wvtt", "initRef": "init", "packagingMetadata": "version=4" },
+    { "name": "locmaf-legacy", "packaging": "locmaf", "isLive": true, "role": "subtitle", "codec": "wvtt", "initRef": "init", "locmafVersion": "0.3" }
+  ],
+  "initDataList": [{ "id": "init", "type": "inline", "data": "AAAA" }]
+}

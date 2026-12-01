@@ -8,14 +8,19 @@
 //     enum values, and conditional requirements (for example, an audio track
 //     MUST carry samplerate and channelConfig).
 //   - A set of Go semantic checks cover rules that CUE expresses poorly:
-//     cross-references (initRef -> initDataList, contentProtectionRefIDs ->
-//     contentProtections), mutually-exclusive fields, unique track names, and
-//     a handful of SHOULD-level recommendations surfaced as warnings.
+//     mutually-exclusive fields, unique track names, depends resolution,
+//     per-group consistency, and a handful of SHOULD-level recommendations
+//     surfaced as warnings.
+//
+// Each catalog version has its own schema and its own profile of semantic
+// rules and specification references (see profile.go).
 package validator
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -31,11 +36,15 @@ import (
 type Engine struct {
 	ctx     *cue.Context
 	schemas map[string]*schemaSet // schema version (the catalog's "version" value) -> compiled schema
+	// latest is the newest schema version. Delta updates, which carry no
+	// version of their own, are validated against it.
+	latest string
 }
 
 // schemaSet holds the compiled CUE values for one schema version.
 type schemaSet struct {
 	version string
+	profile *profile  // version-specific semantic rules and spec references
 	root    cue.Value // #Catalog  (independent catalog)
 	delta   cue.Value // #DeltaCatalog
 	track   cue.Value // #Track    (used for per-track validation)
@@ -46,21 +55,37 @@ type schemaSet struct {
 	enumValues map[string][]string
 }
 
-// defaultSchemaVersion is used for delta updates, which carry no version field
-// of their own, and as the fallback when callers force a version.
-const defaultSchemaVersion = "draft-01"
-
 // Recurring field names, factored out to keep references consistent.
 const (
 	fieldVersion       = "version"
 	fieldTracks        = "tracks"
 	fieldPublishTracks = "publishTracks"
 	fieldDeltaUpdate   = "deltaUpdate"
+	fieldGeneratedAt   = "generatedAt"
+	fieldInitDataList  = "initDataList"
+	fieldInitData      = "data" // the payload of an initDataList entry
 
-	ruleInitData = "MSF 5.1.7"
-
-	fieldInitRef = "initRef"
-	fieldCPRefs  = "contentProtectionRefIDs"
+	fieldNamespace            = "namespace"
+	fieldName                 = "name"
+	fieldPackaging            = "packaging"
+	fieldPackagingMetadata    = "packagingMetadata"
+	fieldEventType            = "eventType"
+	fieldRole                 = "role"
+	fieldIsLive               = "isLive"
+	fieldTargetLatency        = "targetLatency"
+	fieldBuffers              = "buffers"
+	fieldRenderGroup          = "renderGroup"
+	fieldAltGroup             = "altGroup"
+	fieldInitRef              = "initRef"
+	fieldDepends              = "depends"
+	fieldWidth                = "width"
+	fieldHeight               = "height"
+	fieldParentName           = "parentName"
+	fieldParentNamespace      = "parentNamespace"
+	fieldTrackDuration        = "trackDuration"
+	fieldAccessibleWindowTime = "accessibleWindowTime"
+	fieldLocmafVersion        = "locmafVersion"
+	fieldCPRefs               = "contentProtectionRefIDs"
 )
 
 // New builds an Engine with all embedded schemas compiled. It returns an error
@@ -72,22 +97,34 @@ func New() (*Engine, error) {
 		schemas: map[string]*schemaSet{},
 	}
 
-	ss, err := compileSchema(ctx, defaultSchemaVersion, schemas.Draft01)
-	if err != nil {
-		return nil, fmt.Errorf("compiling %s schema: %w", defaultSchemaVersion, err)
+	for _, s := range schemas.All() {
+		ss, err := compileSchema(ctx, s.Version, s.Source)
+		if err != nil {
+			return nil, fmt.Errorf("compiling %s schema: %w", s.Version, err)
+		}
+		e.schemas[s.Version] = ss
+		e.latest = s.Version
 	}
-	e.schemas[defaultSchemaVersion] = ss
 
 	return e, nil
 }
 
+// errNoProfile reports an embedded schema without a semantic profile, a
+// build-time bug.
+var errNoProfile = errors.New("no semantic profile")
+
 func compileSchema(ctx *cue.Context, version, src string) (*schemaSet, error) {
+	p, ok := profiles[version]
+	if !ok {
+		return nil, fmt.Errorf("%w for schema version %q", errNoProfile, version)
+	}
 	v := ctx.CompileString(src, cue.Filename(version+"/catalog.cue"))
 	if err := v.Err(); err != nil {
 		return nil, err
 	}
 	ss := &schemaSet{
 		version: version,
+		profile: p,
 		root:    v.LookupPath(cue.ParsePath("#Catalog")),
 		delta:   v.LookupPath(cue.ParsePath("#DeltaCatalog")),
 		track:   v.LookupPath(cue.ParsePath("#Track")),
@@ -119,6 +156,8 @@ func buildEnumValues(root cue.Value) map[string][]string {
 	add("op", fieldByName(root.LookupPath(cue.ParsePath("#DeltaOp")), "op"))
 	add("scheme", fieldByName(root.LookupPath(cue.ParsePath("#ContentProtection")), "scheme"))
 	add("type", fieldByName(root.LookupPath(cue.ParsePath("#InitData")), "type"))
+	// cipherSuite is constrained only from draft-02 on.
+	add("cipherSuite", root.LookupPath(cue.ParsePath("#CipherSuite")))
 
 	return m
 }
@@ -212,7 +251,7 @@ func (e *Engine) Validate(data []byte, forceVersion string) (*Report, error) {
 	e.runCUE(report, ss, dataVal, isDelta)
 
 	// Layer 2: Go semantic checks.
-	runSemanticChecks(report, raw, isDelta)
+	runSemanticChecks(report, raw, isDelta, ss.profile)
 
 	report.finalize()
 	return report, nil
@@ -236,8 +275,9 @@ func (e *Engine) resolveSchema(report *Report, forceVersion, docVersion string, 
 		if _, known := e.schemas[docVersion]; known {
 			return docVersion, true
 		}
-		report.addInfo("", "MSF 5.3", "delta update has no version field; validating against %q", defaultSchemaVersion)
-		return defaultSchemaVersion, true
+		report.addInfo("", "MSF 5.3",
+			"delta update has no version field; validating against the latest schema %q (use -schema to choose another)", e.latest)
+		return e.latest, true
 	}
 
 	if docVersion == "" {
@@ -259,6 +299,7 @@ func (e *Engine) knownVersions() string {
 	for k := range e.schemas {
 		keys = append(keys, strconv.Quote(k))
 	}
+	slices.Sort(keys)
 	return strings.Join(keys, ", ")
 }
 
@@ -331,18 +372,29 @@ func (e *Engine) validateDeltaTracks(report *Report, ss *schemaSet, dataVal cue.
 func (e *Engine) addCUEErrors(report *Report, ss *schemaSet, pathPrefix string, err error) {
 	for _, ce := range cueerrors.Errors(err) {
 		path := joinPath(pathPrefix, ce.Path())
-		rule := ruleForPath(path)
+		rule := ss.profile.ref(path)
+		msg, enum := cueMessage(ce)
 
 		// Reference fields (initRef, contentProtectionRefIDs) are constrained in
 		// the schema to the ids declared in the catalog. A failure there means
 		// the reference is dangling; give it a clear message regardless of the
 		// underlying CUE error shape (disjunction mismatch or empty-set error).
-		if msg, ok := referenceMessage(path); ok {
-			report.add(Finding{Severity: SeverityError, Path: path, Rule: rule, Message: msg})
+		// A reference that is required but absent keeps CUE's message.
+		if refMsg, ok := referenceMessage(path); ok && msg != msgRequired {
+			report.add(Finding{Severity: SeverityError, Path: path, Rule: rule, Message: refMsg})
 			continue
 		}
 
-		msg, enum := cueMessage(ce)
+		// A string that fails a pattern gets a description of the expected
+		// form instead of the bare regular expression.
+		if hint, ok := formatHints[leafField(path)]; ok {
+			if bound := outOfBound(msg); bound != "" {
+				value := strings.TrimSuffix(msg, bound)
+				report.add(Finding{Severity: SeverityError, Path: path, Rule: rule, Message: value + ": " + hint})
+				continue
+			}
+		}
+
 		if enum {
 			report.add(Finding{Severity: SeverityError, Path: path, Rule: rule,
 				Message: enumMessage(ss.enumValues[leafField(path)])})
@@ -375,6 +427,19 @@ func referenceMessage(path string) (msg string, ok bool) {
 		return "contentProtectionRefIDs entry does not resolve to any refID declared in contentProtections", true
 	}
 	return "", false
+}
+
+// msgRequired is CUE's message for a required field that is absent.
+const msgRequired = "field is required but not present"
+
+// outOfBound returns the " (out of bound ...)" suffix of a CUE bound
+// violation such as `invalid value "a//b" (out of bound =~"...")`, or "" when
+// msg is not one.
+func outOfBound(msg string) string {
+	if i := strings.Index(msg, " (out of bound "); i >= 0 && strings.HasSuffix(msg, ")") {
+		return msg[i:]
+	}
+	return ""
 }
 
 // cueMessage renders a CUE error's message without position noise and flags the

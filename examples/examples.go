@@ -24,6 +24,11 @@ var catalog = []struct {
 		"msf_simulcast.json",
 	},
 	{
+		"CMAF and LOCMAF alternates (CMSF)",
+		"A CMSF video rendition offered as cmaf and as locmaf (LOCMAF 0.4), sharing one CMAF header.",
+		"cmsf_locmaf.json",
+	},
+	{
 		"Non-compliant example",
 		"Shows how violations are reported (missing samplerate, invalid packaging).",
 		"invalid.json",

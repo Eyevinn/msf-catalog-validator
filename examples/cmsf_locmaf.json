@@ -1,0 +1,48 @@
+{
+  "version": "draft-02",
+  "generatedAt": 1780586526447,
+  "tracks": [
+    {
+      "name": "video_400kbps_avc",
+      "namespace": "cmsf/clear",
+      "packaging": "cmaf",
+      "isLive": true,
+      "role": "video",
+      "renderGroup": 1,
+      "altGroup": 1,
+      "initRef": "init-video_400kbps_avc",
+      "codec": "avc1.4D401F",
+      "framerate": 25,
+      "timescale": 12800,
+      "bitrate": 396400,
+      "width": 1280,
+      "height": 720,
+      "lang": "und"
+    },
+    {
+      "name": "video_400kbps_avc_locmaf",
+      "namespace": "cmsf/clear",
+      "packaging": "locmaf",
+      "packagingMetadata": "version=0.4",
+      "isLive": true,
+      "role": "video",
+      "renderGroup": 1,
+      "altGroup": 1,
+      "initRef": "init-video_400kbps_avc",
+      "codec": "avc1.4D401F",
+      "framerate": 25,
+      "timescale": 12800,
+      "bitrate": 375888,
+      "width": 1280,
+      "height": 720,
+      "lang": "und"
+    }
+  ],
+  "initDataList": [
+    {
+      "id": "init-video_400kbps_avc",
+      "type": "inline",
+      "data": "AAAAGGZ0eXBjbWZjAAAAAGRhc2hpc282AAACfm1vb3YAAABsbXZoZAAAAAAAAAAAAAAAAAABX5AAAAAAAAEAAAEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAobXZleAAAACB0cmV4AAAAAAAAAAEAAAABAAAAAAAAAAAAAAAAAAAB4nRyYWsAAABcdGtoZAAAAAcAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAFAAAAAtAAAAAAAX5tZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADIAAAAAAFXEAAAAAAA0aGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAG1wNGZmIHZpZGVvIGhhbmRsZXIAAAABIm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAOJzdGJsAAAAlnN0c2QAAAAAAAAAAQAAAIZhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAABQAC0ABIAAAASAAAAAAAAAABFG1wNGZmIHZpZGVvIHBhY2thZ2VyAAAAAAAAAAAAAAAAGP//AAAAMGF2Y0MBTUAf/+EAGWdNQB/ZAFAFuwEQAAADABAAAAMDKPGDJIABAARo68yyAAAAEHN0dHMAAAAAAAAAAAAAABBzdHNjAAAAAAAAAAAAAAAUc3RzegAAAAAAAAAAAAAAAAAAABBzdGNvAAAAAAAAAAA="
+    }
+  ]
+}

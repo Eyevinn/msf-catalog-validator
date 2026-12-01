@@ -1,0 +1,50 @@
+{
+  "version": "draft-02",
+  "generatedAt": 1746104606044,
+  "tracks": [
+    {
+      "name": "video-no-framerate",
+      "packaging": "loc",
+      "isLive": true,
+      "role": "video",
+      "codec": "av01.0.08M.10.0.110.09",
+      "bitrate": 1500000,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "name": "audiodescription-no-lang",
+      "packaging": "loc",
+      "isLive": true,
+      "role": "audiodescription",
+      "codec": "opus",
+      "samplerate": 48000,
+      "channelConfig": "2"
+    },
+    {
+      "name": "no-islive",
+      "packaging": "loc",
+      "role": "data"
+    },
+    {
+      "name": "timeline-no-depends",
+      "packaging": "mediatimeline",
+      "isLive": true
+    },
+    {
+      "name": "cmaf-no-initref",
+      "packaging": "cmaf",
+      "isLive": true,
+      "role": "subtitle",
+      "codec": "wvtt"
+    },
+    {
+      "name": "secure-no-ciphersuite",
+      "packaging": "loc",
+      "isLive": true,
+      "role": "data",
+      "encryptionScheme": "moq-secure-objects",
+      "keyId": "key-1"
+    }
+  ]
+}
