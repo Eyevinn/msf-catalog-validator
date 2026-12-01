@@ -69,7 +69,7 @@ func parseOptions(fs *flag.FlagSet, args []string) (*options, error) {
 	opts := options{}
 	fs.StringVar(&opts.format, "format", formatText, "output format: text or json")
 	fs.StringVar(&opts.forceVersion, "schema", "",
-		"force a schema version (e.g. draft-01) instead of dispatching on the catalog's version field")
+		"force a schema version (e.g. draft-02) instead of dispatching on the catalog's version field")
 	fs.StringVar(&opts.serveAddr, "serve", "",
 		"run an HTTP upload server on this address (e.g. :8080) instead of validating a file")
 	fs.BoolVar(&opts.version, "version", false, fmt.Sprintf("print %s version and exit", appName))

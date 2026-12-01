@@ -1,0 +1,8 @@
+{
+  "version": "draft-02",
+  "tracks": [
+    { "name": "timeline", "packaging": "mediatimeline", "isLive": true, "depends": ["video", "missing", 7] },
+    { "name": "video", "namespace": "example.com/a", "packaging": "loc", "isLive": true, "role": "data", "renderGroup": 1 },
+    { "name": "video", "namespace": "example.com/b", "packaging": "loc", "isLive": true, "role": "data", "renderGroup": 1 }
+  ]
+}

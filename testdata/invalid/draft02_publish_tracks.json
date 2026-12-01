@@ -1,0 +1,9 @@
+{
+  "version": "draft-02",
+  "tracks": [
+    { "name": "6", "namespace": "moq-syslog.arpa/logs-v1/abc", "packaging": "moqlog", "isLive": true, "role": "log" }
+  ],
+  "publishTracks": [
+    { "name": "4", "namespace": "metrics.moq.arpa/metrics-v1/abc", "packaging": "moqmetrics", "isLive": true, "role": "log" }
+  ]
+}

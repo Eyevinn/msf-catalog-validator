@@ -1,0 +1,7 @@
+{
+  "version": "draft-02",
+  "tracks": [
+    { "name": "hi", "packaging": "loc", "isLive": true, "role": "data", "altGroup": 1, "targetLatency": 2000, "accessibleWindowTime": 300000 },
+    { "name": "lo", "packaging": "loc", "isLive": true, "role": "data", "altGroup": 1, "targetLatency": 3000, "accessibleWindowTime": 60000 }
+  ]
+}

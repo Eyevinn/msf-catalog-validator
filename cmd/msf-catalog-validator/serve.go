@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"io"
 	"net/http"
+	"slices"
 
 	"github.com/Eyevinn/msf-catalog-validator/examples"
 	"github.com/Eyevinn/msf-catalog-validator/internal"
@@ -97,7 +98,7 @@ type pageData struct {
 	RepoURL     string
 	TestdataURL string
 	Examples    []examples.Example
-	Schema      string
+	Schemas     []schemas.Schema
 }
 
 func render(w http.ResponseWriter, d pageData) {
@@ -105,7 +106,8 @@ func render(w http.ResponseWriter, d pageData) {
 	d.RepoURL = repoURL
 	d.TestdataURL = testdataURL
 	d.Examples = examples.List()
-	d.Schema = schemas.Draft01
+	d.Schemas = schemas.All()
+	slices.Reverse(d.Schemas) // latest first
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := pageTmpl.Execute(w, d); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -166,7 +168,7 @@ matching CUE schema. Validation dispatches on the catalog's <code>version</code>
 </p>
 
 <form method="post" action="validate" enctype="multipart/form-data">
-  <textarea name="text" placeholder='{ "version": "draft-01", "tracks": [ ... ] }'>{{.Input}}</textarea>
+  <textarea name="text" placeholder='{ "version": "draft-02", "tracks": [ ... ] }'>{{.Input}}</textarea>
   <div>
     <input type="file" name="catalog" accept=".json,application/json">
     <button type="submit">Validate</button>
@@ -211,11 +213,13 @@ press Validate. Browse the full set in the
   </div>
 {{end}}
 
-<h2>CUE schema</h2>
+<h2>CUE schemas</h2>
+{{range .Schemas}}
 <details>
-  <summary>Show the draft-01 schema</summary>
-  <pre><code class="language-cue">{{.Schema}}</code></pre>
+  <summary>Show the {{.Version}} schema</summary>
+  <pre><code class="language-cue">{{.Source}}</code></pre>
 </details>
+{{end}}
 
 <footer>
   <span>msf-catalog-validator {{.Version}}</span>

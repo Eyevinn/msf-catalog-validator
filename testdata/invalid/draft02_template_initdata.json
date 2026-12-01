@@ -1,0 +1,7 @@
+{
+  "version": "draft-02",
+  "tracks": [
+    { "name": "video", "packaging": "loc", "isLive": true, "role": "data", "template": [0, 2002, [0, 0], [1, 0], 1759924158381] }
+  ],
+  "initDataList": [{ "id": "cfg", "type": "track-property", "data": "VIDEO_CONFIG" }]
+}
