@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An invalid `initDataList` or `contentProtections` entry no longer adds
   spurious errors at the list itself
+- The CMSF Authorization URL field of `drmSystem` is `authzURL`, as DASH-IF's
+  `Authzurl`, not `authURL`; `authURL` and other unknown `drmSystem` fields are
+  reported, and errors in `drmSystem` fields cite their CMSF section
 
 ## [0.3.0] - 2026-07-07
 

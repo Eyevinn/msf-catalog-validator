@@ -241,6 +241,68 @@ func TestFieldTypoWarning(t *testing.T) {
 	}
 }
 
+// TestDRMSystemFields checks the CMSF drmSystem fields: the Authorization URL
+// is authzURL (as DASH-IF's Authzurl), authURL is flagged as a wrong name, and
+// errors inside a URL object cite the section of that field.
+func TestDRMSystemFields(t *testing.T) {
+	e := newEngine(t)
+	catalog := func(version, drmSystem string) []byte {
+		return []byte(`{"version":"` + version + `","generatedAt":1,"tracks":[{"name":"v","packaging":"cmaf",` +
+			`"isLive":true,"role":"video","codec":"avc1.64001f","bitrate":1000000,"width":1280,"height":720,` +
+			`"initRef":"i","contentProtectionRefIDs":["1"]}],` +
+			`"initDataList":[{"id":"i","type":"inline","data":"AAAA"}],` +
+			`"contentProtections":[{"refID":"1","defaultKID":["01234567-89ab-cdef-0123-456789abcdef"],` +
+			`"scheme":"cbcs","drmSystem":` + drmSystem + `}]}`)
+	}
+	const systemID = `"systemID":"edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"`
+	const dsPath = "contentProtections[0].drmSystem"
+
+	for _, tc := range []struct{ version, rule string }{
+		{"draft-01", "CMSF 4.1.1.4.4"},
+		{draft02, "CMSF 5.1.1.4.4"},
+	} {
+		t.Run(tc.version+" authzURL", func(t *testing.T) {
+			r, _ := e.Validate(catalog(tc.version, `{`+systemID+`,"authzURL":{"url":"https://a.example/authz"}}`), "")
+			if !r.Valid || len(r.Findings) > 0 {
+				t.Errorf("expected no findings; got:\n%s", r.Text())
+			}
+		})
+		t.Run(tc.version+" authURL", func(t *testing.T) {
+			r, _ := e.Validate(catalog(tc.version, `{`+systemID+`,"authURL":{"url":"https://a.example/authz"}}`), "")
+			var found bool
+			for _, f := range r.Findings {
+				if f.Severity == SeverityWarning && f.Path == dsPath+".authURL" &&
+					strings.Contains(f.Message, `"authzURL"`) && f.Rule == tc.rule {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("expected a warning pointing authURL to authzURL (%s); got:\n%s", tc.rule, r.Text())
+			}
+		})
+		t.Run(tc.version+" authzURL without url", func(t *testing.T) {
+			r, _ := e.Validate(catalog(tc.version, `{`+systemID+`,"authzURL":{}}`), "")
+			f, ok := findingFor(r, dsPath+".authzURL.url")
+			if !ok || f.Rule != tc.rule {
+				t.Errorf("expected an error at %s.authzURL.url citing %s; got:\n%s", dsPath, tc.rule, r.Text())
+			}
+		})
+	}
+
+	t.Run("case typo", func(t *testing.T) {
+		r, _ := e.Validate(catalog(draft02, `{`+systemID+`,"laUrl":{"url":"https://l.example"}}`), "")
+		var found bool
+		for _, f := range r.Findings {
+			if f.Severity == SeverityWarning && strings.Contains(f.Message, `did you mean "laURL"`) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf(`expected a 'did you mean "laURL"' warning; got:`+"\n%s", r.Text())
+		}
+	})
+}
+
 func TestVersionDispatch(t *testing.T) {
 	e := newEngine(t)
 

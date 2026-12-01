@@ -433,11 +433,13 @@ import "list"
 	...
 }
 
+// The CMSF text gives no JSON key for the Authorization URL; authzURL follows
+// its anchor (authzurl) and DASH-IF's Authzurl element.
 #DRMSystem: {
 	systemID!:   #UUID
 	laURL?:      #URLObject
 	certURL?:    #URLObject
-	authURL?:    #URLObject
+	authzURL?:   #URLObject
 	pssh?:       string
 	robustness?: string
 	...

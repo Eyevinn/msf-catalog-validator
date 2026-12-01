@@ -86,6 +86,10 @@ const (
 	fieldAccessibleWindowTime = "accessibleWindowTime"
 	fieldLocmafVersion        = "locmafVersion"
 	fieldCPRefs               = "contentProtectionRefIDs"
+
+	fieldContentProtections = "contentProtections"
+	fieldDRMSystem          = "drmSystem"
+	fieldAuthzURL           = "authzURL"
 )
 
 // New builds an Engine with all embedded schemas compiled. It returns an error

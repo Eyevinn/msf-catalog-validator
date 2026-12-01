@@ -176,10 +176,13 @@ draft apply from that draft on:
   alternate group carry identical `targetLatency` and `buffers` (and, for an
   alternate group, `accessibleWindowTime`); `moqlog`/`moqmetrics` tracks are
   publish tracks with role `log`/`metrics`.
-- **Unknown-field lint** (warnings): an unrecognized field whose lower-cased
-  spelling matches a known field is flagged as a probable typo
-  (`sampleRate` → "did you mean `samplerate`?"); other non-namespaced unknown
-  fields get a softer warning; reverse-DNS custom fields are left alone.
+- **Unknown-field lint** (warnings): in the root, in tracks and in a CMSF
+  `drmSystem`, an unrecognized field whose lower-cased spelling matches a
+  known field is flagged as a probable typo (`sampleRate` → "did you mean
+  `samplerate`?"); other non-namespaced unknown fields get a softer warning;
+  reverse-DNS custom fields are left alone. In a `drmSystem`, `authURL` is
+  pointed to `authzURL`: CMSF gives no key for the Authorization URL, and
+  `authzURL` follows its anchor and DASH-IF's `Authzurl`.
 - **Removed fields** (warnings): in a draft-02 catalog, `token` (replaced by
   `authInfo`) and `locmafVersion` (replaced by `packagingMetadata`).
 - **SHOULD-level recommendations** (warnings): a video track without
