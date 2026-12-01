@@ -30,6 +30,7 @@ func runSemanticChecks(report *Report, raw map[string]any, isDelta bool, p *prof
 	}
 
 	checkInitDataDuplicates(report, raw, p)
+	checkDRMSystems(report, raw, p)
 
 	// Note: resolution of initRef -> initDataList.id and
 	// contentProtectionRefIDs -> contentProtections.refID is enforced by the
@@ -474,6 +475,28 @@ func checkUnknownFields(report *Report, obj map[string]any, path string, known m
 		}
 		report.addWarning(fieldPath, ruleUnknownField,
 			"unrecognized field %q; parsers will ignore it (custom fields SHOULD use reverse-DNS names to avoid collisions)", key)
+	}
+}
+
+// checkDRMSystems reports unrecognized fields in the drmSystem object of each
+// CMSF contentProtections entry, with a hint for a known wrong name such as
+// "authURL" for "authzURL".
+func checkDRMSystems(report *Report, raw map[string]any, p *profile) {
+	list, ok := raw[fieldContentProtections].([]any)
+	if !ok {
+		return
+	}
+	for i, e := range list {
+		entry, ok := e.(map[string]any)
+		if !ok {
+			continue
+		}
+		ds, ok := entry[fieldDRMSystem].(map[string]any)
+		if !ok {
+			continue
+		}
+		path := fmt.Sprintf("%s[%d].%s", fieldContentProtections, i, fieldDRMSystem)
+		checkUnknownFields(report, ds, path, p.drmSystemFields, p.drmSystemLower, p.misnamedDRMFields, p)
 	}
 }
 

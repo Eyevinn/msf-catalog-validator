@@ -19,9 +19,14 @@ type profile struct {
 	// removedTrackFields maps a track field that this version no longer
 	// defines to the warning that explains what replaced it.
 	removedTrackFields map[string]removedField
+	// drmSystemFields are the recognized fields of a CMSF drmSystem object,
+	// and misnamedDRMFields maps known wrong names to a warning.
+	drmSystemFields   map[string]bool
+	misnamedDRMFields map[string]removedField
 
-	rootLower  map[string]string
-	trackLower map[string]string
+	rootLower      map[string]string
+	trackLower     map[string]string
+	drmSystemLower map[string]string
 }
 
 // removedField describes a field that a later version dropped or replaced.
@@ -30,9 +35,20 @@ type removedField struct {
 }
 
 // ref returns the spec reference for the leaf field of a dotted path, e.g.
-// "tracks[0].samplerate" -> "MSF 5.2.29".
+// "tracks[0].samplerate" -> "MSF 5.2.29". A leaf without a reference of its
+// own takes that of the nearest enclosing field, e.g.
+// "contentProtections[0].drmSystem.authzURL.url" -> the authzURL section.
 func (p *profile) ref(path string) string {
-	return p.rules[leafField(path)]
+	for {
+		if r := p.rules[leafField(path)]; r != "" {
+			return r
+		}
+		i := strings.LastIndexByte(path, '.')
+		if i < 0 {
+			return ""
+		}
+		path = path[:i]
+	}
 }
 
 // leafField returns the trailing field name of a dotted path, stripping any
@@ -68,11 +84,12 @@ const (
 
 // Field locations, used to derive the recognized field sets from a rules table.
 const (
-	inRoot     = iota // a root catalog field
-	inTrack           // a track field
-	inDeltaOp         // a field of a deltaUpdate operation
-	inInitData        // a field of an initDataList entry
-	inCMSFDRM         // a field of a contentProtections entry or its drmSystem
+	inRoot      = iota // a root catalog field
+	inTrack            // a track field
+	inDeltaOp          // a field of a deltaUpdate operation
+	inInitData         // a field of an initDataList entry
+	inCMSFDRM          // a field of a contentProtections entry
+	inDRMSystem        // a field of the drmSystem object of a contentProtections entry
 )
 
 // fieldRef is one row of a rules table: a field, where it lives and the
@@ -91,6 +108,7 @@ func newProfile(rev int, table []fieldRef, removed map[string]removedField) *pro
 		rootFields:         map[string]bool{},
 		trackFields:        map[string]bool{},
 		removedTrackFields: removed,
+		drmSystemFields:    map[string]bool{},
 	}
 	for _, f := range table {
 		p.rules[f.name] = f.rule
@@ -99,10 +117,17 @@ func newProfile(rev int, table []fieldRef, removed map[string]removedField) *pro
 			p.rootFields[f.name] = true
 		case inTrack:
 			p.trackFields[f.name] = true
+		case inDRMSystem:
+			p.drmSystemFields[f.name] = true
 		}
 	}
 	p.rootLower = lowerOf(p.rootFields)
 	p.trackLower = lowerOf(p.trackFields)
+	p.drmSystemLower = lowerOf(p.drmSystemFields)
+	p.misnamedDRMFields = map[string]removedField{
+		"authURL": {p.rules[fieldAuthzURL],
+			`unrecognized field "authURL"; the Authorization URL is "authzURL", as in DASH-IF's Authzurl`},
+	}
 	return p
 }
 
@@ -123,7 +148,7 @@ func draft01Profile() *profile {
 		{fieldPublishTracks, inRoot, "MSF 5.1.5"},
 		{fieldDeltaUpdate, inRoot, "MSF 5.3"},
 		{fieldInitDataList, inRoot, ruleInitData},
-		{"contentProtections", inRoot, "CMSF 4.1.1"},
+		{fieldContentProtections, inRoot, "CMSF 4.1.1"},
 		{"op", inDeltaOp, "MSF 5.1.6"},
 		// Track fields (Section 5.2).
 		{fieldNamespace, inTrack, "MSF 5.2.2"},
@@ -184,8 +209,13 @@ func draft01Profile() *profile {
 		{"refID", inCMSFDRM, "CMSF 4.1.1.1"},
 		{"defaultKID", inCMSFDRM, "CMSF 4.1.1.2"},
 		{"scheme", inCMSFDRM, "CMSF 4.1.1.3"},
-		{"drmSystem", inCMSFDRM, "CMSF 4.1.1.4"},
-		{"systemID", inCMSFDRM, "CMSF 4.1.1.4.1"},
+		{fieldDRMSystem, inCMSFDRM, "CMSF 4.1.1.4"},
+		{"systemID", inDRMSystem, "CMSF 4.1.1.4.1"},
+		{"laURL", inDRMSystem, "CMSF 4.1.1.4.2"},
+		{"certURL", inDRMSystem, "CMSF 4.1.1.4.3"},
+		{fieldAuthzURL, inDRMSystem, "CMSF 4.1.1.4.4"},
+		{"pssh", inDRMSystem, "CMSF 4.1.1.4.5"},
+		{"robustness", inDRMSystem, "CMSF 4.1.1.4.6"},
 	}, nil)
 }
 
@@ -201,7 +231,7 @@ func draft02Profile() *profile {
 		{fieldPublishTracks, inRoot, "MSF 5.1.5"},
 		{fieldDeltaUpdate, inRoot, "MSF 5.3"},
 		{fieldInitDataList, inRoot, ruleInitData},
-		{"contentProtections", inRoot, "CMSF 5.1.1"},
+		{fieldContentProtections, inRoot, "CMSF 5.1.1"},
 		{"op", inDeltaOp, "MSF 5.1.6"},
 		// Track fields (Table 4).
 		{fieldNamespace, inTrack, "MSF 5.2.2"},
@@ -260,8 +290,13 @@ func draft02Profile() *profile {
 		{"refID", inCMSFDRM, "CMSF 5.1.1.1"},
 		{"defaultKID", inCMSFDRM, "CMSF 5.1.1.2"},
 		{"scheme", inCMSFDRM, "CMSF 5.1.1.3"},
-		{"drmSystem", inCMSFDRM, "CMSF 5.1.1.4"},
-		{"systemID", inCMSFDRM, "CMSF 5.1.1.4.1"},
+		{fieldDRMSystem, inCMSFDRM, "CMSF 5.1.1.4"},
+		{"systemID", inDRMSystem, "CMSF 5.1.1.4.1"},
+		{"laURL", inDRMSystem, "CMSF 5.1.1.4.2"},
+		{"certURL", inDRMSystem, "CMSF 5.1.1.4.3"},
+		{fieldAuthzURL, inDRMSystem, "CMSF 5.1.1.4.4"},
+		{"pssh", inDRMSystem, "CMSF 5.1.1.4.5"},
+		{"robustness", inDRMSystem, "CMSF 5.1.1.4.6"},
 	}, map[string]removedField{
 		"token": {ruleAuthInfo02,
 			"the track-level token field was removed in draft-02; publish tracks use authInfo"},
