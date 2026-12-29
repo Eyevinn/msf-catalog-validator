@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
 ### Added
 
 - Web UI: schema selector, to validate a catalog against another version than
@@ -108,7 +110,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the version and a link to the source repository are shown in the web UI. The
   schema-override flag is `-schema` (since `-version` now prints the version)
 
-[Unreleased]: https://github.com/Eyevinn/msf-catalog-validator/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Eyevinn/msf-catalog-validator/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Eyevinn/msf-catalog-validator/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Eyevinn/msf-catalog-validator/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Eyevinn/msf-catalog-validator/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Eyevinn/msf-catalog-validator/compare/v0.1.0...v0.2.0
