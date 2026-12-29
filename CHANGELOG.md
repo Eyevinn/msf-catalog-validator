@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Web UI: schema selector, to validate a catalog against another version than
+  the one it declares
+- A warning when the selected schema (`-schema` or web UI) differs from the
+  catalog's `version`
+
+### Changed
+
+- The `draft-02` schema follows the published CMSF draft-02: new `emsg` field,
+  stricter rules for `cmaf` and SAP timeline tracks and for `refID`, and updated
+  section references. Some catalogs that passed before are now non-compliant
+
 ## [0.4.0] - 2026-12-01
 
 ### Added

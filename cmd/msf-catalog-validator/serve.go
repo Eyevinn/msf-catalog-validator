@@ -25,10 +25,18 @@ const testdataURL = repoURL + "/tree/main/testdata"
 var errNoCatalog = errors.New("no catalog provided")
 
 // serve runs a small HTTP server that lets users paste or upload a catalog and
-// get a validation report back. GET / serves the form; POST /validate accepts
-// either a multipart file upload (field "catalog") or a raw JSON body and
-// returns HTML, or JSON when Accept: application/json is requested.
+// get a validation report back.
 func serve(engine *validator.Engine, addr string, w io.Writer) error {
+	fmt.Fprintf(w, "msf-catalog-validator listening on http://localhost%s\n", addr)
+	srv := &http.Server{Addr: addr, Handler: newHandler(engine)}
+	return srv.ListenAndServe()
+}
+
+// newHandler returns the web UI handler. GET / serves the form; POST /validate
+// accepts either a multipart file upload (field "catalog") or a raw JSON body
+// and returns HTML, or JSON when Accept: application/json is requested. The
+// version form field or query parameter forces a schema version.
+func newHandler(engine *validator.Engine) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
@@ -56,12 +64,9 @@ func serve(engine *validator.Engine, addr string, w io.Writer) error {
 			_ = enc.Encode(report)
 			return
 		}
-		render(w, pageData{Report: report, Input: string(data)})
+		render(w, pageData{Report: report, Input: string(data), ForcedSchema: version})
 	})
-
-	fmt.Fprintf(w, "msf-catalog-validator listening on http://localhost%s\n", addr)
-	srv := &http.Server{Addr: addr, Handler: mux}
-	return srv.ListenAndServe()
+	return mux
 }
 
 func wantsJSON(r *http.Request) bool {
@@ -92,13 +97,14 @@ func extractCatalog(r *http.Request) (data []byte, version string, err error) {
 }
 
 type pageData struct {
-	Report      *validator.Report
-	Input       string
-	Version     string
-	RepoURL     string
-	TestdataURL string
-	Examples    []examples.Example
-	Schemas     []schemas.Schema
+	Report       *validator.Report
+	Input        string
+	ForcedSchema string // the selected schema version; empty follows the catalog
+	Version      string
+	RepoURL      string
+	TestdataURL  string
+	Examples     []examples.Example
+	Schemas      []schemas.Schema
 }
 
 func render(w http.ResponseWriter, d pageData) {
@@ -132,6 +138,7 @@ var pageTmpl = template.Must(template.New("page").Funcs(template.FuncMap{
   h1 { font-size: 1.4rem; }
   h2 { font-size: 1.1rem; margin-top: 2rem; }
   textarea { width: 100%; min-height: 16rem; font-family: ui-monospace, monospace; font-size: 13px; }
+  select { font-size: 1rem; padding: .3rem; margin-right: .5rem; }
   button { font-size: 1rem; padding: .5rem 1rem; margin-top: .5rem; cursor: pointer; }
   button.small { font-size: .8rem; padding: .2rem .6rem; margin: 0; }
   .summary { padding: .75rem 1rem; border-radius: .5rem; margin: 1rem 0; }
@@ -158,7 +165,9 @@ var pageTmpl = template.Must(template.New("page").Funcs(template.FuncMap{
 <body>
 <h1>MSF / CMSF catalog validator</h1>
 <p>Paste a catalog JSON document (or upload a file) to validate it against the
-matching CUE schema. Validation dispatches on the catalog's <code>version</code> field.</p>
+matching CUE schema. The schema follows the catalog's <code>version</code> field
+unless you select one, for example to check a draft-01 catalog against draft-02
+or to validate a delta update, which has no version.</p>
 <p class="refs">
   <a href="{{.RepoURL}}" target="_blank" rel="noopener">Source on GitHub</a>
   &middot; Specifications:
@@ -171,6 +180,13 @@ matching CUE schema. Validation dispatches on the catalog's <code>version</code>
   <textarea name="text" placeholder='{ "version": "draft-02", "tracks": [ ... ] }'>{{.Input}}</textarea>
   <div>
     <input type="file" name="catalog" accept=".json,application/json">
+    <label>Schema:
+      <select name="version">
+        <option value="">from the catalog's version</option>
+        {{range .Schemas}}<option value="{{.Version}}"{{if eq .Version $.ForcedSchema}} selected{{end}}>{{.Version}}</option>
+        {{end}}
+      </select>
+    </label>
     <button type="submit">Validate</button>
   </div>
 </form>

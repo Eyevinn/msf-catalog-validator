@@ -80,6 +80,12 @@ const (
 	ruleInitData     = "MSF 5.1.7"
 	ruleLOCMAF       = "LOCMAF 5"
 	ruleAuthInfo02   = "MSF 5.2.42" // authInfo in draft-02, which replaces token
+
+	// CMSF draft-02 rules that no single catalog field stands for.
+	ruleCMAFInitData      = "CMSF 3.1"
+	ruleCMAFStreamMapping = "CMSF 3.5"
+	ruleSAPTimeline       = "CMSF 3.8.2"
+	ruleCMAFEncryption    = "CMSF 5.1"
 )
 
 // Field locations, used to derive the recognized field sets from a rules table.
@@ -187,7 +193,7 @@ func draft01Profile() *profile {
 		{fieldTrackDuration, inTrack, "MSF 5.2.35"},
 		{"connectionURI", inTrack, "MSF 5.2.36"},
 		{"token", inTrack, "MSF 5.2.37"},
-		{"encryptionScheme", inTrack, "MSF 5.2.38"},
+		{fieldEncryptionScheme, inTrack, "MSF 5.2.38"},
 		{"cipherSuite", inTrack, "MSF 5.2.39"},
 		{"keyId", inTrack, "MSF 5.2.40"},
 		{"trackBaseKey", inTrack, "MSF 5.2.41"},
@@ -206,9 +212,9 @@ func draft01Profile() *profile {
 		{"type", inInitData, ruleInitData},
 		{fieldInitData, inInitData, ruleInitData},
 		// CMSF content protection fields.
-		{"refID", inCMSFDRM, "CMSF 4.1.1.1"},
+		{fieldRefID, inCMSFDRM, "CMSF 4.1.1.1"},
 		{"defaultKID", inCMSFDRM, "CMSF 4.1.1.2"},
-		{"scheme", inCMSFDRM, "CMSF 4.1.1.3"},
+		{fieldScheme, inCMSFDRM, "CMSF 4.1.1.3"},
 		{fieldDRMSystem, inCMSFDRM, "CMSF 4.1.1.4"},
 		{"systemID", inDRMSystem, "CMSF 4.1.1.4.1"},
 		{"laURL", inDRMSystem, "CMSF 4.1.1.4.2"},
@@ -219,8 +225,7 @@ func draft01Profile() *profile {
 	}, nil)
 }
 
-// draft02Profile covers draft-ietf-moq-msf-02 and the CMSF editor's copy,
-// whose section numbers it cites.
+// draft02Profile covers draft-ietf-moq-msf-02 and draft-ietf-moq-cmsf-02.
 func draft02Profile() *profile {
 	return newProfile(2, []fieldRef{
 		// Root catalog fields (Table 2).
@@ -231,7 +236,7 @@ func draft02Profile() *profile {
 		{fieldPublishTracks, inRoot, "MSF 5.1.5"},
 		{fieldDeltaUpdate, inRoot, "MSF 5.3"},
 		{fieldInitDataList, inRoot, ruleInitData},
-		{fieldContentProtections, inRoot, "CMSF 5.1.1"},
+		{fieldContentProtections, inRoot, "CMSF 5.2.1"},
 		{"op", inDeltaOp, "MSF 5.1.6"},
 		// Track fields (Table 4).
 		{fieldNamespace, inTrack, "MSF 5.2.2"},
@@ -270,7 +275,7 @@ func draft02Profile() *profile {
 		{fieldParentNamespace, inTrack, "MSF 5.2.35"},
 		{fieldTrackDuration, inTrack, "MSF 5.2.36"},
 		{"connectionURI", inTrack, "MSF 5.2.37"},
-		{"encryptionScheme", inTrack, "MSF 5.2.38"},
+		{fieldEncryptionScheme, inTrack, "MSF 5.2.38"},
 		{"cipherSuite", inTrack, "MSF 5.2.39"},
 		{"keyId", inTrack, "MSF 5.2.40"},
 		{"trackBaseKey", inTrack, "MSF 5.2.41"},
@@ -278,25 +283,26 @@ func draft02Profile() *profile {
 		{"accessibility", inTrack, "MSF 5.2.44"},
 		{fieldAccessibleWindowTime, inTrack, "MSF 5.2.45"},
 		{"keyframeSpacing", inTrack, "MSF 5.2.46"},
-		// CMSF track fields (editor's copy).
-		{"maxGrpSapStartingType", inTrack, "CMSF 3.5.2.1"},
-		{"maxObjSapStartingType", inTrack, "CMSF 3.5.2.2"},
-		{fieldCPRefs, inTrack, "CMSF 5.1.2"},
+		// CMSF track fields.
+		{"maxGrpSapStartingType", inTrack, "CMSF 3.7.4.1"},
+		{"maxObjSapStartingType", inTrack, "CMSF 3.7.4.2"},
+		{fieldEmsg, inTrack, "CMSF 3.7.5.1"},
+		{fieldCPRefs, inTrack, "CMSF 5.2.2"},
 		// initDataList entry fields.
 		{"id", inInitData, ruleInitData},
 		{"type", inInitData, ruleInitData},
 		{fieldInitData, inInitData, ruleInitData},
-		// CMSF content protection fields (editor's copy).
-		{"refID", inCMSFDRM, "CMSF 5.1.1.1"},
-		{"defaultKID", inCMSFDRM, "CMSF 5.1.1.2"},
-		{"scheme", inCMSFDRM, "CMSF 5.1.1.3"},
-		{fieldDRMSystem, inCMSFDRM, "CMSF 5.1.1.4"},
-		{"systemID", inDRMSystem, "CMSF 5.1.1.4.1"},
-		{"laURL", inDRMSystem, "CMSF 5.1.1.4.2"},
-		{"certURL", inDRMSystem, "CMSF 5.1.1.4.3"},
-		{fieldAuthzURL, inDRMSystem, "CMSF 5.1.1.4.4"},
-		{"pssh", inDRMSystem, "CMSF 5.1.1.4.5"},
-		{"robustness", inDRMSystem, "CMSF 5.1.1.4.6"},
+		// CMSF content protection fields.
+		{fieldRefID, inCMSFDRM, "CMSF 5.2.1.1"},
+		{"defaultKID", inCMSFDRM, "CMSF 5.2.1.2"},
+		{fieldScheme, inCMSFDRM, "CMSF 5.2.1.3"},
+		{fieldDRMSystem, inCMSFDRM, "CMSF 5.2.1.4"},
+		{"systemID", inDRMSystem, "CMSF 5.2.1.4.1"},
+		{"laURL", inDRMSystem, "CMSF 5.2.1.4.2"},
+		{"certURL", inDRMSystem, "CMSF 5.2.1.4.3"},
+		{fieldAuthzURL, inDRMSystem, "CMSF 5.2.1.4.4"},
+		{"pssh", inDRMSystem, "CMSF 5.2.1.4.5"},
+		{"robustness", inDRMSystem, "CMSF 5.2.1.4.6"},
 	}, map[string]removedField{
 		"token": {ruleAuthInfo02,
 			"the track-level token field was removed in draft-02; publish tracks use authInfo"},
@@ -315,6 +321,7 @@ var formatHints = map[string]string{
 	fieldPackagingMetadata: "packagingMetadata MUST be key=value pairs separated by ';', " +
 		"with no whitespace, '=' or ';' inside a key or value",
 	fieldLocmafVersion: "the LOCMAF packaging version MUST be of the form x.y (e.g. \"0.3\")",
+	fieldEmsg:          "emsg MUST contain at least one entry when present",
 	fieldInitData:      "the data of a track-property or object-property entry MUST be a property type in hex notation (e.g. \"0x0D\")",
 }
 

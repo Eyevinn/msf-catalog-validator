@@ -86,8 +86,12 @@ const (
 	fieldAccessibleWindowTime = "accessibleWindowTime"
 	fieldLocmafVersion        = "locmafVersion"
 	fieldCPRefs               = "contentProtectionRefIDs"
+	fieldEncryptionScheme     = "encryptionScheme"
+	fieldEmsg                 = "emsg"
 
 	fieldContentProtections = "contentProtections"
+	fieldRefID              = "refID"
+	fieldScheme             = "scheme"
 	fieldDRMSystem          = "drmSystem"
 	fieldAuthzURL           = "authzURL"
 )
@@ -269,6 +273,12 @@ func (e *Engine) resolveSchema(report *Report, forceVersion, docVersion string, 
 			report.addError("", "", "forced schema version %q is not supported (known: %s)", forceVersion, e.knownVersions())
 			return "", false
 		}
+		// A delta update has no version to compare with, and a missing version
+		// is reported by the schema.
+		if !isDelta && docVersion != "" && docVersion != forceVersion {
+			report.addWarning(fieldVersion, "MSF 5.1.1",
+				"the catalog declares version %q but was validated against %q", docVersion, forceVersion)
+		}
 		return forceVersion, true
 	}
 
@@ -280,7 +290,7 @@ func (e *Engine) resolveSchema(report *Report, forceVersion, docVersion string, 
 			return docVersion, true
 		}
 		report.addInfo("", "MSF 5.3",
-			"delta update has no version field; validating against the latest schema %q (use -schema to choose another)", e.latest)
+			"delta update has no version field; validating against the latest schema %q unless another one is selected", e.latest)
 		return e.latest, true
 	}
 
@@ -389,8 +399,8 @@ func (e *Engine) addCUEErrors(report *Report, ss *schemaSet, pathPrefix string, 
 			continue
 		}
 
-		// A string that fails a pattern gets a description of the expected
-		// form instead of the bare regular expression.
+		// A value that fails a pattern or bound gets a description of the
+		// expected form instead of the bare CUE constraint.
 		if hint, ok := formatHints[leafField(path)]; ok {
 			if bound := outOfBound(msg); bound != "" {
 				value := strings.TrimSuffix(msg, bound)
@@ -436,12 +446,15 @@ func referenceMessage(path string) (msg string, ok bool) {
 // msgRequired is CUE's message for a required field that is absent.
 const msgRequired = "field is required but not present"
 
-// outOfBound returns the " (out of bound ...)" suffix of a CUE bound
-// violation such as `invalid value "a//b" (out of bound =~"...")`, or "" when
-// msg is not one.
+// outOfBound returns the parenthesized suffix of a CUE bound violation such as
+// `invalid value "a//b" (out of bound =~"...")` or
+// `invalid value [] (does not satisfy list.MinItems(1))`, or "" when msg is not
+// one.
 func outOfBound(msg string) string {
-	if i := strings.Index(msg, " (out of bound "); i >= 0 && strings.HasSuffix(msg, ")") {
-		return msg[i:]
+	for _, start := range []string{" (out of bound ", " (does not satisfy "} {
+		if i := strings.Index(msg, start); i >= 0 && strings.HasSuffix(msg, ")") {
+			return msg[i:]
+		}
 	}
 	return ""
 }

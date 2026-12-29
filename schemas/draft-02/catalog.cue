@@ -1,10 +1,11 @@
 // Package draft02 holds the CUE schema for MSF / CMSF catalogs that declare
-// a "version" of "draft-02" (draft-ietf-moq-msf-02, with the CMSF extension as
-// it stands in the moq-wg/cmsf editor's copy).
+// a "version" of "draft-02" (draft-ietf-moq-msf-02 and
+// draft-ietf-moq-cmsf-02).
 //
 // CMSF is a superset of MSF: it adds the "cmaf" packaging value, the
-// maxGrpSapStartingType / maxObjSapStartingType track fields, a root-level
-// contentProtections array and the track-level contentProtectionRefIDs field.
+// maxGrpSapStartingType / maxObjSapStartingType and emsg track fields, a
+// root-level contentProtections array and the track-level
+// contentProtectionRefIDs field.
 // A single schema therefore covers both formats; whether a catalog is "MSF"
 // or "CMSF" follows from the packaging values and DRM fields it actually uses.
 //
@@ -14,9 +15,7 @@
 //
 // References:
 //   [MSF]    draft-ietf-moq-msf-02      - MOQT Streaming Format
-//   [CMSF]   draft-ietf-moq-cmsf        - CMAF-based MOQT Streaming Format
-//                                         (editor's copy; section numbers
-//                                         follow it)
+//   [CMSF]   draft-ietf-moq-cmsf-02     - CMAF-based MOQT Streaming Format
 //   [LOCMAF] draft-einarsson-moq-locmaf-02 - Low Overhead CMAF for Media over
 //                                         QUIC (packaging version 0.4)
 //
@@ -26,7 +25,8 @@
 //     near-miss field names is done in Go, not here.
 //   - #TrackFields types every track field but requires none. #Track adds the
 //     fields every declared track MUST carry (name, packaging, isLive) and the
-//     per-(packaging, role) requirements of Section 5.2.4.1. Cloned and updated
+//     per-(packaging, role) requirements of Section 5.2.4.1 and, for cmaf,
+//     CMSF Section 3.7.2. Cloned and updated
 //     tracks in a delta update inherit from their parent, so they reuse
 //     #TrackFields without those requirements.
 //   - The conditional requirements are driven by the hidden `_pkg`, `_role` and
@@ -68,7 +68,7 @@ import "list"
 	// order).
 	initDataList?: [...#InitData]
 
-	// CMSF Section 5.1.1 - root-level DRM descriptions.
+	// CMSF Section 5.2.1 - root-level DRM descriptions.
 	contentProtections?: [...#ContentProtection]
 
 	... // allow custom root-level fields
@@ -92,7 +92,7 @@ import "list"
 	// #refCheck constrains a track's reference fields against the ids declared
 	// above. It is unified onto every track:
 	//   - initRef (Section 5.2.14) must equal one of the initDataList ids.
-	//   - each contentProtectionRefIDs entry (CMSF Section 5.1.2) must equal one
+	//   - each contentProtectionRefIDs entry (CMSF Section 5.2.2) must equal one
 	//     of the contentProtections refIDs.
 	#refCheck: {
 		initRef?: or(_initDomain)
@@ -217,11 +217,12 @@ import "list"
 		channelConfig!: string
 	}
 
-	// Section 5.2.4.1 (Table 6) - loc rows beyond the field-level rules above.
-	if _pkg == "loc" && (_role == "video" || _role == "signlanguage") {
+	// Section 5.2.4.1 (Table 6) and CMSF Section 3.7.2 (Table 3) - loc and cmaf
+	// rows beyond the field-level rules above. locmaf has no such rows.
+	if (_pkg == "loc" || _pkg == "cmaf") && (_role == "video" || _role == "signlanguage") {
 		framerate!: number & >0
 	}
-	if _pkg == "loc" && _role == "audiodescription" {
+	if (_pkg == "loc" || _pkg == "cmaf") && _role == "audiodescription" {
 		lang!: string
 	}
 
@@ -237,8 +238,8 @@ import "list"
 		depends!: [...]
 	}
 
-	// CMSF Section 3.1 - the CMAF header of every cmaf track is carried in
-	// initDataList and referenced by initRef.
+	// CMSF Section 3.1 - every cmaf track references its CMAF header in
+	// initDataList by initRef. The entry types it may use are checked in Go.
 	// [LOCMAF] Section 5 - a locmaf track MUST carry packagingMetadata (with a
 	// version key, checked in Go) and initRef.
 	if _pkg == "cmaf" || _pkg == "locmaf" {
@@ -370,11 +371,15 @@ import "list"
 	// Section 5.2.46 - objects per keyframe interval.
 	keyframeSpacing?: int & >0
 
-	// CMSF Section 3.5.2 - max SAP starting types (0..3).
+	// CMSF Section 3.7.4 - max SAP starting types (0..3).
 	maxGrpSapStartingType?: int & >=0 & <=3
 	maxObjSapStartingType?: int & >=0 & <=3
 
-	// CMSF Section 5.1.2 - references into contentProtections (resolved by
+	// CMSF Section 3.7.5 - event messages the track may carry. Only allowed on
+	// cmaf tracks, with no overlapping entries (both checked in Go).
+	emsg?: [...#InbandEvent] & list.MinItems(1)
+
+	// CMSF Section 5.2.2 - references into contentProtections (resolved by
 	// #refCheck).
 	contentProtectionRefIDs?: [...string]
 
@@ -386,6 +391,14 @@ import "list"
 	min?:    int & >=0
 	max?:    int & >=0
 	... // unknown keys MUST be ignored
+}
+
+// CMSF Section 3.7.5.1 - one type of inband event message. Without a value,
+// the entry matches any value of the scheme.
+#InbandEvent: {
+	schemeIdUri!: string
+	value?:       string
+	...
 }
 
 #Accessibility: {
@@ -420,21 +433,20 @@ import "list"
 }
 
 // -----------------------------------------------------------------------------
-// Content protection (CMSF Section 5.1)
+// Content protection (CMSF Section 5.2)
 // -----------------------------------------------------------------------------
 
 #UUID: =~"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 
 #ContentProtection: {
-	refID!: string
+	refID!: string // unique within the catalog (checked in Go)
 	defaultKID!: [...#UUID]
 	scheme!:    "cenc" | "cbcs"
 	drmSystem!: #DRMSystem
 	...
 }
 
-// The CMSF text gives no JSON key for the Authorization URL; authzURL follows
-// its anchor (authzurl) and DASH-IF's Authzurl element.
+// CMSF Section 5.2.1.4 (Table 11).
 #DRMSystem: {
 	systemID!:   #UUID
 	laURL?:      #URLObject

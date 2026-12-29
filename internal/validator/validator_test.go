@@ -80,6 +80,7 @@ func TestInvalidFixtures(t *testing.T) {
 		"draft02_packaging_metadata.json": {"MSF 5.2.5", "LOCMAF 5"},
 		"draft02_publish_tracks.json":     {"MSF 9.4", "MSF 10.4"},
 		"draft02_template_initdata.json":  {"MSF 5.2.16", "MSF 5.1.7"},
+		// The findings of the draft02_cmsf_*.json fixtures are checked in cmsf_test.go.
 	}
 	e := newEngine(t)
 	for name, wantRules := range cases {
@@ -248,7 +249,7 @@ func TestDRMSystemFields(t *testing.T) {
 	e := newEngine(t)
 	catalog := func(version, drmSystem string) []byte {
 		return []byte(`{"version":"` + version + `","generatedAt":1,"tracks":[{"name":"v","packaging":"cmaf",` +
-			`"isLive":true,"role":"video","codec":"avc1.64001f","bitrate":1000000,"width":1280,"height":720,` +
+			`"isLive":true,"role":"video","codec":"avc1.64001f","framerate":25,"bitrate":1000000,"width":1280,"height":720,` +
 			`"initRef":"i","contentProtectionRefIDs":["1"]}],` +
 			`"initDataList":[{"id":"i","type":"inline","data":"AAAA"}],` +
 			`"contentProtections":[{"refID":"1","defaultKID":["01234567-89ab-cdef-0123-456789abcdef"],` +
@@ -258,8 +259,8 @@ func TestDRMSystemFields(t *testing.T) {
 	const dsPath = "contentProtections[0].drmSystem"
 
 	for _, tc := range []struct{ version, rule string }{
-		{"draft-01", "CMSF 4.1.1.4.4"},
-		{draft02, "CMSF 5.1.1.4.4"},
+		{draft01, "CMSF 4.1.1.4.4"},
+		{draft02, "CMSF 5.2.1.4.4"},
 	} {
 		t.Run(tc.version+" authzURL", func(t *testing.T) {
 			r, _ := e.Validate(catalog(tc.version, `{`+systemID+`,"authzURL":{"url":"https://a.example/authz"}}`), "")
@@ -347,6 +348,34 @@ func TestVersionDispatch(t *testing.T) {
 		}
 		if r, _ := e.Validate(doc, ""); r.Valid {
 			t.Errorf("expected draft-02 delta without generatedAt to be invalid")
+		}
+	})
+
+	t.Run("forced schema differs from the version", func(t *testing.T) {
+		mismatch := func(r *Report) bool {
+			for _, f := range r.Findings {
+				if f.Severity == SeverityWarning && f.Path == fieldVersion && f.Rule == "MSF 5.1.1" {
+					return true
+				}
+			}
+			return false
+		}
+		for _, tc := range []struct {
+			name, doc, force string
+			want             bool
+		}{
+			{"other version", `{"version":"draft-01","tracks":[]}`, draft02, true},
+			{"same version", `{"version":"draft-02","tracks":[]}`, draft02, false},
+			{"not forced", `{"version":"draft-01","tracks":[]}`, "", false},
+			{"delta update", `{"deltaUpdate":[{"op":"remove","tracks":[{"name":"x"}]}]}`, "draft-01", false},
+		} {
+			r, _ := e.Validate([]byte(tc.doc), tc.force)
+			if !r.Valid {
+				t.Errorf("%s: expected compliant; got:\n%s", tc.name, r.Text())
+			}
+			if got := mismatch(r); got != tc.want {
+				t.Errorf("%s: mismatch warning = %v, want %v; got:\n%s", tc.name, got, tc.want, r.Text())
+			}
 		}
 	})
 

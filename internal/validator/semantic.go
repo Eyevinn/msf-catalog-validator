@@ -65,6 +65,7 @@ func runSemanticChecks(report *Report, raw map[string]any, isDelta bool, p *prof
 	if p.rev >= 2 {
 		checkDepends(report, entries, p)
 		checkGroupConsistency(report, entries, p)
+		checkCMSFCatalog(report, raw, entries, p)
 	}
 	if p.rev == 1 {
 		checkGeneratedAt(report, raw, anyLiveTrack, p)
@@ -160,6 +161,9 @@ func checkTrack(report *Report, track map[string]any, path string, p *profile) {
 	}
 
 	checkPackagingMetadata(report, track, path, p)
+	if p.rev >= 2 {
+		checkCMSFTrack(report, track, path, p)
+	}
 
 	// SHOULD-level recommendations.
 	if role, _ := track[fieldRole].(string); role == "video" {
@@ -201,12 +205,13 @@ func metadataValue(pairs []metadataPair, key string) (string, bool) {
 // locmafVersionRE is the "x.y" form of a LOCMAF packaging version.
 var locmafVersionRE = regexp.MustCompile(`^[0-9]+\.[0-9]+$`)
 
-// streamMappings are the LOC stream-mapping modes (MSF draft-02 Section 4.1.1).
+// streamMappings are the stream-mapping modes of loc (MSF draft-02 Section
+// 4.1.1) and cmaf (CMSF draft-02 Section 3.5) tracks.
 var streamMappings = []string{"group", "object"}
 
 // checkPackagingMetadata checks the keys of packagingMetadata that are defined
-// for the track's packaging: streamMapping for loc (from draft-02 on) and the
-// LOCMAF version for locmaf.
+// for the track's packaging: streamMapping for loc and cmaf (from draft-02 on)
+// and the LOCMAF version for locmaf.
 func checkPackagingMetadata(report *Report, track map[string]any, path string, p *profile) {
 	pkg, _ := track[fieldPackaging].(string)
 	md, hasMD := track[fieldPackagingMetadata].(string)
@@ -225,13 +230,17 @@ func checkPackagingMetadata(report *Report, track map[string]any, path string, p
 	}
 
 	switch pkg {
-	case "loc":
+	case "loc", packagingCMAF:
 		if p.rev < 2 {
 			return
 		}
-		if v, ok := metadataValue(pairs, "streamMapping"); ok && !slices.Contains(streamMappings, v) {
-			report.addError(mdPath, p.rules[fieldPackagingMetadata],
-				"streamMapping %q is not a LOC stream-mapping mode; allowed values: \"group\", \"object\"", v)
+		rule := p.rules[fieldPackagingMetadata]
+		if pkg == packagingCMAF {
+			rule = ruleCMAFStreamMapping
+		}
+		if v, ok := metadataValue(pairs, keyStreamMapping); ok && !slices.Contains(streamMappings, v) {
+			report.addError(mdPath, rule,
+				"streamMapping %q is not a stream-mapping mode of a %s track; allowed values: \"group\", \"object\"", v, pkg)
 		}
 	case "locmaf":
 		checkLocmafVersion(report, track, path, pairs, hasMD, p)
@@ -387,38 +396,51 @@ var groupRules = []groupRule{
 	{fieldAltGroup, []string{fieldTargetLatency, fieldBuffers, fieldAccessibleWindowTime}},
 }
 
+// trackGroup is the tracks that share a renderGroup or altGroup number.
+type trackGroup struct {
+	id     float64
+	tracks []trackEntry
+}
+
+// groupTracks groups the entries of the tracks array by the given group field,
+// in order of appearance.
+func groupTracks(entries []trackEntry, field string) []trackGroup {
+	var groups []trackGroup
+	index := map[float64]int{}
+	for _, e := range entries {
+		if e.list != fieldTracks {
+			continue
+		}
+		id, ok := e.track[field].(float64)
+		if !ok {
+			continue
+		}
+		i, seen := index[id]
+		if !seen {
+			i = len(groups)
+			index[id] = i
+			groups = append(groups, trackGroup{id: id})
+		}
+		groups[i].tracks = append(groups[i].tracks, e)
+	}
+	return groups
+}
+
 // checkGroupConsistency reports tracks of the same render or alternate group
 // whose targetLatency, buffers or accessibleWindowTime differ. An absent field
 // differs from a present one. Only the tracks array is considered.
 func checkGroupConsistency(report *Report, entries []trackEntry, p *profile) {
 	for _, gr := range groupRules {
-		// Group the tracks by group number, keeping the order of appearance.
-		var order []float64
-		members := map[float64][]trackEntry{}
-		for _, e := range entries {
-			if e.list != fieldTracks {
-				continue
-			}
-			g, ok := e.track[gr.group].(float64)
-			if !ok {
-				continue
-			}
-			if _, seen := members[g]; !seen {
-				order = append(order, g)
-			}
-			members[g] = append(members[g], e)
-		}
-		for _, g := range order {
-			tracks := members[g]
+		for _, g := range groupTracks(entries, gr.group) {
 			for _, field := range gr.field {
-				first := tracks[0]
-				for _, e := range tracks[1:] {
+				first := g.tracks[0]
+				for _, e := range g.tracks[1:] {
 					if reflect.DeepEqual(first.track[field], e.track[field]) {
 						continue
 					}
 					report.addError(e.path, p.rules[field],
 						"tracks in %s %v MUST have identical %s: %s has %s, %s has %s",
-						gr.group, g, field, first.path, describe(first.track[field]), e.path, describe(e.track[field]))
+						gr.group, g.id, field, first.path, describe(first.track[field]), e.path, describe(e.track[field]))
 					break // one finding per group and field
 				}
 			}

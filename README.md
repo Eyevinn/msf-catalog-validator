@@ -23,11 +23,11 @@ rules are declarative and easy to read. The schema is selected from the
 catalog's own `version` string, so multiple draft revisions are supported
 side by side:
 
-- **`draft-02`**: MSF draft-02, with the CMSF extension as it stands in the
-  [moq-wg/cmsf](https://github.com/moq-wg/cmsf) editor's copy (CMSF draft-02 is
-  not yet published, and its catalog fields are unchanged since draft-01).
-  CMSF references cite the section numbers of the editor's copy.
-- **`draft-01`**: MSF draft-01 and CMSF draft-01, which share a catalog format.
+- **`draft-02`**: MSF draft-02 and CMSF draft-02.
+- **`draft-01`**: MSF draft-01 and CMSF draft-01.
+
+You can also select the schema yourself, for example to see what a draft-01
+catalog needs to become a draft-02 one.
 
 A live instance of the web UI is available at
 <https://moqlivemock.demo.osaas.io/msf-catalog-validator/>.
@@ -68,8 +68,9 @@ cat catalog.json | out/msf-catalog-validator
 # JSON report (for tooling/CI)
 out/msf-catalog-validator -format json catalog.json
 
-# Force a schema version regardless of the document's version field
-# (for example, to validate a draft-01 delta update, which has no version)
+# Force a schema version regardless of the document's version field (for
+# example, to validate a draft-01 delta update, which has no version). A
+# catalog that declares another version gets a warning.
 out/msf-catalog-validator -schema draft-01 catalog.json
 
 # Print the tool version
@@ -77,10 +78,13 @@ out/msf-catalog-validator -version
 
 # Browser UI: paste or upload a catalog and see the report
 out/msf-catalog-validator -serve :8080
-#   GET  /            upload/paste form, one-click example catalogs, the
-#                     CUE schemas, and JSON/CUE syntax highlighting
+#   GET  /            upload/paste form with a schema selector, one-click
+#                     example catalogs, the CUE schemas, and JSON/CUE syntax
+#                     highlighting
 #   POST /validate    multipart upload (field "catalog") or raw JSON body;
-#                     send "Accept: application/json" for a JSON report
+#                     send "Accept: application/json" for a JSON report, and
+#                     "version" (form field or query parameter) to force a
+#                     schema version
 ```
 
 The process exit code is `0` when compliant, `1` when there are error-severity
@@ -129,8 +133,9 @@ below are from the draft-02 schema:
   - every track MUST carry `name`, `packaging` and `isLive`;
   - an **audio** track (`role: "audio"`) MUST carry `codec`, `bitrate`,
     `samplerate` and `channelConfig`; a **video** track `codec` and `bitrate`;
-  - the per-(packaging, role) rows of MSF Table 6, e.g. a `loc` video track
-    MUST also carry `framerate`, a `loc` audiodescription track `lang`;
+  - the per-(packaging, role) rows of MSF Table 6 and CMSF Table 3, e.g. a
+    `loc` or `cmaf` video track MUST also carry `framerate`, and an
+    audiodescription track `lang`;
   - a **cmaf** or **locmaf** track MUST carry `codec` and `initRef` (CMSF 3.1),
     and a locmaf track `packagingMetadata`;
   - an **eventtimeline** track MUST carry `eventType`, a **mediatimeline**
@@ -168,21 +173,35 @@ draft apply from that draft on:
   than `deltaUpdate` and `generatedAt`); `parentName`/`parentNamespace` only
   inside a clone or update operation (draft-02).
 - **Uniqueness**: track `name` per namespace (draft-02: the Full Track Name
-  across `tracks` and `publishTracks`); `initDataList` `id`.
+  across `tracks` and `publishTracks`); `initDataList` `id`;
+  `contentProtections` `refID` (draft-02).
 - **`packagingMetadata` keys**: the LOCMAF version key of a locmaf track
-  (`version=x.y`), and the LOC `streamMapping` mode (`group` or `object`).
+  (`version=x.y`), and the `streamMapping` mode (`group` or `object`) of a loc
+  or cmaf track.
 - **draft-02 cross-track rules**: each `depends` entry resolves (a string to
   exactly one other track, a number to a renderGroup); tracks of a render or
   alternate group carry identical `targetLatency` and `buffers` (and, for an
   alternate group, `accessibleWindowTime`); `moqlog`/`moqmetrics` tracks are
   publish tracks with role `log`/`metrics`.
+- **CMSF draft-02 rules** (`internal/validator/cmsf.go`):
+  - a cmaf track MUST NOT use `object-property` init data, and may use
+    `track-property` only for video (`0x0D`) and audio (`0x0F`) (CMSF 3.1);
+  - cmaf tracks of an alternate group use the same `streamMapping` (CMSF 3.5);
+  - `emsg` appears only on cmaf tracks, with no overlapping entries (CMSF
+    3.7.5.1);
+  - a SAP Type timeline track `depends` on exactly one track name (CMSF 3.8.2);
+  - `encryptionScheme` of a cmaf track does not signal Common Encryption (CMSF
+    5.1);
+  - cmaf tracks of an alternate group with different protection schemes give a
+    **warning**: the rule (CMSF 5.2.1.3) is for a switching set, and an
+    alternate group may hold several.
 - **Unknown-field lint** (warnings): in the root, in tracks and in a CMSF
   `drmSystem`, an unrecognized field whose lower-cased spelling matches a
   known field is flagged as a probable typo (`sampleRate` → "did you mean
   `samplerate`?"); other non-namespaced unknown fields get a softer warning;
   reverse-DNS custom fields are left alone. In a `drmSystem`, `authURL` is
-  pointed to `authzURL`: CMSF gives no key for the Authorization URL, and
-  `authzURL` follows its anchor and DASH-IF's `Authzurl`.
+  pointed to `authzURL`, the key that CMSF draft-02 names. CMSF draft-01 gives
+  no key; there, `authzURL` follows its anchor and DASH-IF's `Authzurl`.
 - **Removed fields** (warnings): in a draft-02 catalog, `token` (replaced by
   `authInfo`) and `locmafVersion` (replaced by `packagingMetadata`).
 - **SHOULD-level recommendations** (warnings): a video track without
@@ -203,8 +222,10 @@ known schema exactly:
 - Anything else (including the legacy `"1"`) → an **error** (unsupported
   version); validation stops because no schema is known.
 - A **delta update** carries no `version` of its own (§5.3); it is validated
-  against the latest schema (`draft-02`), noted as an info finding. Use
-  `-schema draft-01` for a draft-01 delta update.
+  against the latest schema (`draft-02`), noted as an info finding. Select
+  `draft-01` for a draft-01 delta update.
+- A **selected schema** (`-schema`, or the selector in the web UI) overrides all
+  of this. If the catalog declares another version, that is a **warning**.
 
 ## Adding a new version
 
@@ -247,8 +268,14 @@ Other deliberate choices:
   field is defined only from MSF draft-02: the LOCMAF packaging version is
   independent of the catalog version.
 
-All 18 catalog examples of MSF draft-02 (§5.6) validate without errors; they are
-kept in `testdata/msf-02-examples/` and checked by the tests.
+- The rules for `cmaf` tracks are not applied to `locmaf` tracks, whose
+  requirements LOCMAF defines itself. `emsg` on a locmaf track is an error,
+  since CMSF allows it only on cmaf tracks.
+
+All 18 catalog examples of MSF draft-02 (§5.6) validate without errors, and all
+6 of CMSF draft-02 (§6) without findings; they are kept in
+`testdata/msf-02-examples/` and `testdata/cmsf-02-examples/` and checked by the
+tests.
 
 ## Layout
 
@@ -261,6 +288,7 @@ testdata/valid/              compliant catalogs (must validate clean)
 testdata/invalid/            non-compliant catalogs (each targets a rule)
 testdata/locmaf/             moqlivemock catalogs with cmaf and locmaf tracks
 testdata/msf-02-examples/    the catalog examples of MSF draft-02
+testdata/cmsf-02-examples/   the catalog examples of CMSF draft-02
 ```
 
 ## Commits, ChangeLog

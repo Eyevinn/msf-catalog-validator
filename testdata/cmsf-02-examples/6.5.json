@@ -1,0 +1,49 @@
+{
+  "version": "draft-02",
+  "generatedAt": 1746104606044,
+  "contentProtections": [
+    {
+      "refID": "clearkey",
+      "defaultKID": [
+        "01234567-89ab-cdef-0123-456789abcdef"
+      ],
+      "scheme": "cenc",
+      "drmSystem": {
+        "systemID": "e2719d58-a985-b3c9-781a-b030af78d30e",
+        "laURL": {
+          "url": "https://clearkey-server.example.com/clearkey",
+          "type": "EME-1.0"
+        },
+        "pssh": "AAAANHBzc2gBAAAAEHfv7MCyTQKs4..."
+      }
+    }
+  ],
+  "tracks": [
+    {
+      "name": "video",
+      "packaging": "cmaf",
+      "isLive": true,
+      "buffers": {
+        "target": 1500
+      },
+      "role": "video",
+      "renderGroup": 1,
+      "initRef": "init-video",
+      "codec": "avc1.640028",
+      "framerate": 30,
+      "bitrate": 5000000,
+      "width": 1920,
+      "height": 1080,
+      "contentProtectionRefIDs": [
+        "clearkey"
+      ]
+    }
+  ],
+  "initDataList": [
+    {
+      "id": "init-video",
+      "type": "inline",
+      "data": "AAAAHGZ0eXBjbWYyAAAAAGNtZjJpc282bXA0MQAA..."
+    }
+  ]
+}
