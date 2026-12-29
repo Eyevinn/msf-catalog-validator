@@ -146,9 +146,9 @@ var pageTmpl = template.Must(template.New("page").Funcs(template.FuncMap{
   .bad { background: #fce8e6; color: #c5221f; }
   ul.findings { list-style: none; padding: 0; }
   ul.findings li { padding: .5rem .75rem; border-left: 4px solid #ccc; margin: .4rem 0; background: rgba(127,127,127,.08); }
-  li.sev-error { border-color: #c5221f; }
-  li.sev-warning { border-color: #f29900; }
-  li.sev-info { border-color: #1a73e8; }
+  ul.findings li.sev-error { border-color: #c5221f; }
+  ul.findings li.sev-warning { border-color: #f29900; }
+  ul.findings li.sev-info { border-color: #1a73e8; }
   .meta { font-size: .8rem; opacity: .7; }
   .refs { font-size: .9rem; }
   code { font-family: ui-monospace, monospace; }
