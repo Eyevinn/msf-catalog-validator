@@ -1,0 +1,98 @@
+{
+  "version": "draft-02",
+  "generatedAt": 1746104606044,
+  "tracks": [
+    {
+      "name": "hd",
+      "renderGroup": 1,
+      "packaging": "cmaf",
+      "packagingMetadata": "streamMapping=object",
+      "isLive": true,
+      "targetLatency": 800,
+      "initRef": "init-hd",
+      "role": "video",
+      "codec": "avc1.640028",
+      "width": 1920,
+      "height": 1080,
+      "bitrate": 5000000,
+      "framerate": 30,
+      "maxGopDuration": 6000,
+      "maxGroupDuration": 6000,
+      "keyframeSpacing": 180,
+      "altGroup": 1
+    },
+    {
+      "name": "md",
+      "renderGroup": 1,
+      "packaging": "cmaf",
+      "packagingMetadata": "streamMapping=object",
+      "isLive": true,
+      "targetLatency": 800,
+      "initRef": "init-md",
+      "role": "video",
+      "codec": "avc1.64001f",
+      "width": 1280,
+      "height": 720,
+      "bitrate": 3000000,
+      "framerate": 30,
+      "maxGopDuration": 2000,
+      "maxGroupDuration": 2000,
+      "keyframeSpacing": 60,
+      "altGroup": 1
+    },
+    {
+      "name": "sd",
+      "renderGroup": 1,
+      "packaging": "cmaf",
+      "packagingMetadata": "streamMapping=object",
+      "isLive": true,
+      "targetLatency": 800,
+      "initRef": "init-sd",
+      "role": "video",
+      "codec": "avc1.64001e",
+      "width": 640,
+      "height": 360,
+      "bitrate": 800000,
+      "framerate": 30,
+      "maxGopDuration": 1000,
+      "maxGroupDuration": 1000,
+      "keyframeSpacing": 30,
+      "altGroup": 1
+    },
+    {
+      "name": "audio",
+      "renderGroup": 1,
+      "packaging": "cmaf",
+      "isLive": true,
+      "targetLatency": 800,
+      "initRef": "init-audio",
+      "role": "audio",
+      "codec": "mp4a.40.2",
+      "samplerate": 48000,
+      "channelConfig": "2",
+      "bitrate": 128000
+    }
+  ],
+  "initDataList": [
+    {
+      "id": "init-hd",
+      "type": "inline",
+      "data": "AAAAHGZ0eXBjbWYyAAAAAGNtZjJpc282bXA0MQ..."
+    },
+    {
+      "id": "init-md",
+      "type": "inline",
+      "data": "AAAAHGZ0eXBjbWYyAAAAAGNtZjJpc282bXA0MQ..."
+    },
+    {
+      "id": "init-sd",
+      "type": "inline",
+      "data": "AAAAHGZ0eXBjbWYyAAAAAGNtZjJpc282bXA0MQ..."
+    },
+    {
+      "id": "init-audio",
+      "type": "inline",
+      "data": "AAAAHGZ0eXBjbWYyAAAAAGNtZjJpc282bXA0MQ..."
+    }
+  ]
+}

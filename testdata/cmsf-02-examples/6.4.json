@@ -1,0 +1,102 @@
+{
+  "version": "draft-02",
+  "generatedAt": 1746104606044,
+  "contentProtections": [
+    {
+      "refID": "widevine",
+      "defaultKID": [
+        "01234567-89ab-cdef-0123-456789abcdef"
+      ],
+      "scheme": "cbcs",
+      "drmSystem": {
+        "systemID": "edef8ba9-79d6-4ace-a3c8-27dcd51d21ed",
+        "laURL": {
+          "url": "https://widevine-license.example.com/proxy"
+        },
+        "pssh": "AAAAP3Bzc2gAAAAA7e+LqXnWSs6jy..."
+      }
+    },
+    {
+      "refID": "playready",
+      "defaultKID": [
+        "01234567-89ab-cdef-0123-456789abcdef"
+      ],
+      "scheme": "cbcs",
+      "drmSystem": {
+        "systemID": "9a04f079-9840-4286-ab92-e65be0885f95",
+        "laURL": {
+          "url": "https://playready-license.example.com/auth"
+        },
+        "pssh": "AAACvnBzc2gAAAAAmgTweZhAQoar...",
+        "robustness": "3000"
+      }
+    },
+    {
+      "refID": "fairplay",
+      "defaultKID": [
+        "01234567-89ab-cdef-0123-456789abcdef"
+      ],
+      "scheme": "cbcs",
+      "drmSystem": {
+        "systemID": "94ce86fb-07ff-4f43-adb8-93d2fa968ca2",
+        "laURL": {
+          "url": "https://fps-license.example.com/api/licenses"
+        },
+        "certURL": {
+          "url": "https://fps-license.example.com/cert"
+        }
+      }
+    }
+  ],
+  "tracks": [
+    {
+      "name": "video_protected",
+      "packaging": "cmaf",
+      "isLive": true,
+      "buffers": {
+        "target": 1500
+      },
+      "role": "video",
+      "renderGroup": 1,
+      "altGroup": 1,
+      "initRef": "init-video",
+      "codec": "avc3.4D401F",
+      "framerate": 25,
+      "bitrate": 581905,
+      "width": 1280,
+      "height": 720,
+      "contentProtectionRefIDs": [
+        "widevine",
+        "playready",
+        "fairplay"
+      ]
+    },
+    {
+      "name": "audio",
+      "packaging": "cmaf",
+      "isLive": true,
+      "buffers": {
+        "target": 1500
+      },
+      "role": "audio",
+      "renderGroup": 1,
+      "initRef": "init-audio",
+      "codec": "mp4a.40.5",
+      "samplerate": 48000,
+      "channelConfig": "2",
+      "bitrate": 67071
+    }
+  ],
+  "initDataList": [
+    {
+      "id": "init-video",
+      "type": "track-property",
+      "data": "0x0D"
+    },
+    {
+      "id": "init-audio",
+      "type": "track-property",
+      "data": "0x0F"
+    }
+  ]
+}

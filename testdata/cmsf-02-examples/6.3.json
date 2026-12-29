@@ -1,0 +1,59 @@
+{
+  "version": "draft-02",
+  "generatedAt": 1746104606044,
+  "tracks": [
+    {
+      "name": "video",
+      "renderGroup": 1,
+      "packaging": "cmaf",
+      "isLive": true,
+      "targetLatency": 2000,
+      "accessibleWindowTime": 300000,
+      "initRef": "init-video",
+      "role": "video",
+      "codec": "hvc1.1.6.L123.B0",
+      "width": 1920,
+      "height": 1080,
+      "bitrate": 4000000,
+      "framerate": 30,
+      "maxGrpSapStartingType": 2,
+      "maxObjSapStartingType": 2
+    },
+    {
+      "name": "audio",
+      "renderGroup": 1,
+      "packaging": "cmaf",
+      "isLive": true,
+      "targetLatency": 2000,
+      "initRef": "init-audio",
+      "role": "audio",
+      "codec": "mp4a.40.2",
+      "samplerate": 48000,
+      "channelConfig": "2",
+      "bitrate": 128000
+    },
+    {
+      "name": "video-sap",
+      "packaging": "eventtimeline",
+      "role": "eventtimeline",
+      "isLive": true,
+      "eventType": "org.ietf.moq.cmsf.sap",
+      "mimeType": "application/json",
+      "depends": [
+        "video"
+      ]
+    }
+  ],
+  "initDataList": [
+    {
+      "id": "init-video",
+      "type": "inline",
+      "data": "AAAAHGZ0eXBjbWYyAAAAAGNtZjJpc282bXA0MQ..."
+    },
+    {
+      "id": "init-audio",
+      "type": "inline",
+      "data": "AAAAHGZ0eXBjbWYyAAAAAGNtZjJpc282bXA0MQ..."
+    }
+  ]
+}
