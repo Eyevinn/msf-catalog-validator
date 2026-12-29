@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stricter rules for `cmaf` and SAP timeline tracks and for `refID`, and updated
   section references. Some catalogs that passed before are now non-compliant
 
+### Fixed
+
+- Web UI: findings show their severity color (error, warning, info)
+
 ## [0.4.0] - 2026-12-01
 
 ### Added
