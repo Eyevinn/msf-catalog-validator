@@ -8,8 +8,8 @@ import (
 )
 
 var (
-	commitVersion = "0.5.0"      // Should be updated during build (see Makefile LDFLAGS)
-	commitDate    = "1798545093" // commitDate in Epoch seconds (updated during build)
+	commitVersion = "0.5.1"      // Should be updated during build (see Makefile LDFLAGS)
+	commitDate    = "1798579660" // commitDate in Epoch seconds (updated during build)
 )
 
 // GetVersion returns the version and, when available, the commit date.
